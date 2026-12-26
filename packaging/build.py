@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from urllib.request import urlopen
 from zipfile import ZipFile
 from pathlib import Path
@@ -115,7 +116,18 @@ def make_dmg(bundle, architecture):
         run('ditto', str(bundle / 'Folio.app'), str(stage / 'Folio.app'))
         (stage / 'Applications').symlink_to('/Applications')
         output = DIST / f'Folio-{VERSION}-macOS-{architecture}.dmg'
-        run('hdiutil', 'create', '-ov', '-volname', 'Folio', '-srcfolder', str(stage), '-format', 'UDZO', str(output))
+        arguments = ['hdiutil', 'create', '-ov', '-fs', 'HFS+', '-volname', 'Folio',
+                     '-srcfolder', str(stage), '-format', 'UDZO', str(output)]
+        run('sync')
+        for delay in (2, 4, 8, 0):
+            image = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True)
+            if image.returncode == 0:
+                break
+            if 'resource busy' not in image.stderr.lower() or not delay:
+                raise SystemExit(image.stderr or image.stdout)
+            print(f'hdiutil: source is busy, retrying in {delay}s', flush=True)
+            time.sleep(delay)
+        run('hdiutil', 'verify', str(output))
     return output
 
 
