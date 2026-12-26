@@ -1,0 +1,24 @@
+{
+  "name": "folio-workspace",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "python3 app/server.py --port ${PORT:-3000} --data /tmp/folio-preview-data"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "0.25.11",
+    "mathjax-full": "^3.2.2",
+    "mathlive": "0.109.0",
+    "ts-fsrs": "5.4.1"
+  }
+}

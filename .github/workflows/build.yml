@@ -1,0 +1,44 @@
+name: Сборка Folio
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-22.04, target: linux-x64}
+          - {runner: ubuntu-22.04-arm, target: linux-arm64}
+          - {runner: macos-15-intel, target: macos-x64}
+          - {runner: macos-15, target: macos-arm64}
+          - {runner: windows-2025, target: windows-x64}
+          - {runner: windows-11-arm, target: windows-arm64}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+      - run: python -m pip install -r requirements-build.txt
+      - run: npm test
+      - run: python packaging/build.py --check
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Folio-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error

@@ -1,5 +1,7 @@
 # Folio Workspace
 
+Основатель проекта — [mynameisvyach](https://github.com/mynameisvyach).
+
 Folio объединяет бесконечную доску, карточки с планировщиком Anki и работу с PDF. Приложение запускает сервер на компьютере и открывает рабочее пространство в браузере.
 
 | Система | Архитектуры | Результат |
@@ -48,4 +50,4 @@ py -3.12 -m venv .venv
 
 Данные хранятся в `~/.local/share/folio` на Linux, `~/Library/Application Support/Folio` на macOS и `%LOCALAPPDATA%\Folio` на Windows.
 
-Сведения о включённых компонентах приведены в [THIRD_PARTY.md](THIRD_PARTY.md).
+Исходный код Folio распространяется по [Apache License 2.0](LICENSE). При распространении копий и производных работ сохраняйте указание основателя из [NOTICE](NOTICE). Лицензии сторонних компонентов описаны в [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,0 +1,164 @@
+<!doctype html><html lang="ru"><head><script src="/http-compat.js"></script><script src="/dialogs.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Folio · Доска</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/vendor/mathlive-static.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="board.css"><script src="/boot.js?board"></script></head><body>
+<header class="board-head"><div id="boardTabs" class="board-tabs" role="tablist" aria-label="Доски"></div><button id="new" class="tab-add" type="button" title="Новая доска" aria-label="Новая доска"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="rename" hidden>Переименовать</button><button id="documents" hidden></button><div id="documentList" hidden></div><button id="import" hidden>Импорт</button><button id="answers" hidden>Ответы и решения</button><span id="status" role="status"></span></header>
+<div id="tabMenu" class="tab-menu" role="menu" hidden><button id="export" role="menuitem">Скачать PDF со слоями · А4</button><button id="lockBoard" role="menuitem">Заблокировать доску</button><button id="changeLayout" role="menuitem">Изменить тип доски…</button><label id="pageGuideLabel"><input type="checkbox" id="pageGuides"> Границы страниц А4</label><hr><button id="removeBoard" role="menuitem">Удалить доску…</button></div>
+<dialog id="pdfConflictDialog" aria-labelledby="pdfConflictTitle">
+ <form method="dialog">
+  <h2 id="pdfConflictTitle">Такой PDF уже есть</h2>
+  <p>Файл «<span id="pdfConflictName"></span>» уже есть в папке «Загрузки».</p>
+  <div class="layout-actions">
+   <button value="cancel" autofocus>Отмена</button>
+   <button value="copy">Сохранить копию</button>
+   <button value="replace" class="primary">Заменить</button>
+  </div>
+ </form>
+</dialog>
+<dialog id="formulaDialog" aria-labelledby="formulaTitle">
+ <section id="formulaComposer" aria-labelledby="formulaTitle">
+ <div class="row"><h2 id="formulaTitle">Формула</h2><button type="button" id="closeFormula" class="icon" aria-label="Закрыть">×</button></div>
+ <math-field id="mathInput" aria-label="Формула" math-virtual-keyboard-policy="sandboxed"></math-field>
+ <div id="mathKeyboard" theme="light"></div>
+ <div class="row formula-actions">
+  <small id="formulaStatus" role="status"></small>
+  <button type="button" id="insertFormula" class="primary">Добавить формулу</button>
+ </div>
+ </section>
+</dialog>
+<script type="module" src="formula.js"></script>
+<dialog id="boardTextDialog" aria-labelledby="boardTextTitle">
+ <form id="boardTextForm">
+  <h2 id="boardTextTitle">Текст на доске</h2>
+  <label id="noteTitleLabel" hidden>Название<input id="noteTitle" maxlength="100"></label>
+  <div id="textFormats" class="formatbar" role="group" aria-label="Формат текста">
+   <button type="button" data-format="heading">Заголовок</button>
+   <button type="button" data-format="bold"><strong>Жирный</strong></button>
+   <button type="button" data-format="italic"><em>Курсив</em></button>
+   <button type="button" data-format="underline">Подчеркнуть</button>
+   <button type="button" data-format="bullet">Список</button>
+   <button type="button" data-format="numbered">Нумерация</button>
+   <button type="button" data-format="task">Чекбокс</button>
+   <button type="button" data-format="quote">Цитата</button>
+   <button type="button" data-format="link">Ссылка</button>
+   <button type="button" data-format="wiki">Ссылка на заметку</button>
+   <button type="button" data-format="formula">Формула</button>
+  </div>
+  <div class="text-workspace">
+  <div class="text-input-pane">
+   <label for="boardText">Текст</label>
+   <textarea id="boardText" rows="5" maxlength="16000" required autofocus></textarea>
+  </div>
+  <div id="textFormulaSlot" hidden></div>
+  <details id="textPreviewDetails" open><summary>Предпросмотр</summary><div id="boardTextPreview"></div></details>
+  </div>
+  <div id="textAppearance">
+  <div class="board-text-style">
+   <label>Размер, px<input id="boardTextSize" type="number" min="1" max="10000" step="any" required></label>
+   <label>Цвет<input id="boardTextColor" type="color"></label>
+  </div>
+  <div class="board-text-style">
+   <label><input name="bold" type="checkbox"> Жирный</label>
+   <label><input name="italic" type="checkbox"> Курсив</label>
+   <label><input name="underline" type="checkbox"> Подчёркивание</label>
+  </div>
+  </div>
+  <p id="boardTextError" role="alert"></p>
+  <div class="layout-actions"><button type="button" id="boardTextCancel">Отмена</button><button class="primary" id="boardTextApply">Добавить</button></div>
+ </form>
+</dialog>
+
+<dialog id="noteDetails" aria-labelledby="noteDetailsTitle">
+ <h2 id="noteDetailsTitle"></h2>
+ <div id="noteDetailsBody"></div>
+ <div class="layout-actions">
+  <button type="button" id="noteFocusGraph">Открыть её граф</button>
+  <button type="button" id="noteDelete">Удалить</button>
+  <button type="button" id="noteDetailsClose">Закрыть</button>
+  <button type="button" id="noteEdit" class="primary">Редактировать</button>
+ </div>
+</dialog>
+<section id="boardSetup" hidden aria-label="Настройка доски">
+ <section id="newBoardChoices" class="setup-choices">
+  <h1>Новая доска</h1>
+  <div class="new-board-options">
+   <button id="tabNotes"><strong>Заметка</strong><span>Граф заметки и её связей</span></button>
+   <button id="tabBlank"><strong>Пустая доска</strong><span>Чистый лист для записей</span></button>
+   <button id="tabExam"><strong>Вариант ЕГЭ</strong><span>Открыть вариант для решения</span></button>
+   <button id="tabFile"><strong>Файл</strong><span>PDF, изображение или доска Folio</span></button>
+  </div>
+ </section>
+ <section id="fileSetup" class="setup-panel" hidden>
+  <h2>Открыть файл</h2>
+  <label>Файл <input id="setupFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.json"></label>
+  <p id="fileError" role="status"></p>
+  <div class="setup-actions"><button id="fileBack" type="button">Назад</button></div>
+ </section>
+ <section id="pageSetup" class="setup-panel" hidden><h2>Какие страницы открыть?</h2><p id="pageInfo"></p><label>Страницы или диапазоны<input id="pageRanges" placeholder="Все страницы или 1, 41-50, 52"></label><p id="pageImportHint"></p><div class="setup-actions"><button id="cancelPages">Назад</button><button id="confirmPages" class="primary">Открыть выбранные страницы</button></div><p id="pageError" role="alert"></p></section>
+ <section id="examSetup" class="setup-panel" hidden><h2>Вариант ЕГЭ</h2><p>Вставь ссылку на вариант Решу ЕГЭ.</p><label>Ссылка на вариант <input id="variant" type="url" placeholder="https://phys-ege.sdamgia.ru/test?id=…"></label><form id="loginForm" hidden><label>Логин или почта<input id="examUser" autocomplete="username" required></label><label>Пароль<input id="examPassword" type="password" autocomplete="current-password" required></label><button id="login" class="primary" type="submit">Войти и открыть вариант</button></form><div id="accountStatus"></div><button id="logout" hidden>Забыть сессию</button><div class="setup-actions"><button id="closeExam" type="button">Назад</button><button id="loadExam" class="primary">Открыть вариант</button></div><p id="examStatus" role="status"></p><a id="examPrintLink" target="_blank" rel="noopener noreferrer" hidden>Открыть версию для печати в браузере ↗</a><small>Пароль не сохраняется. Кнопка «Забыть сессию» удаляет сохранённый вход. Если сайт требует капчу, скачай PDF через свой браузер и импортируй его.</small></section>
+ <section id="layoutSetup" class="setup-panel" hidden><h2 id="layoutTitle">Тип доски</h2><label>Рабочая область<select id="layoutType"><option value="infinite">Бесконечная</option><option value="grid">Сетка А4</option><option value="fixed">Фиксированная</option></select></label><label id="layoutOrientationRow" hidden>Ориентация A4<select id="layoutOrientation"><option value="portrait">Книжная (вертикальная)</option><option value="landscape">Альбомная (горизонтальная)</option></select></label><div id="layoutDimensions"><label id="layoutPageFlowRow" hidden>Расположение страниц<select id="layoutPageFlow"><option value="column">В одну колонку сверху вниз</option><option value="grid">Заполнить сетку по рядам</option></select></label><label>Ширина, листов А4<input id="layoutCols" type="number" min="1" max="500" step="1" value="2"></label><label>Высота, листов А4<input id="layoutRows" type="number" min="1" max="500" step="1" value="2"></label></div><p id="layoutHint"></p><p id="layoutError" role="alert"></p><div class="layout-actions"><button id="cancelLayout">Назад</button><button id="applyLayout" class="primary">Применить</button></div></section>
+</section>
+<svg id="sheet" tabindex="0" aria-label="Бесконечная доска" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="boardClip"><rect id="boardClipRect"/></clipPath><pattern id="worldGrid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#7489a6" stroke-opacity=".25" stroke-width=".6"/></pattern><pattern id="worldDots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#7489a6" fill-opacity=".4"/></pattern><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#9aa9bc" stroke-opacity=".23"/></pattern><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#a2afc0"/></pattern></defs><rect id="paper" width="100%" height="100%" fill="url(#grid)"/><g id="pageSurface" pointer-events="none"></g><g id="world"></g><g id="pageGuidesOverlay" pointer-events="none"></g><g id="selectionOverlay"></g></svg>
+<section id="notesBoard" hidden aria-label="Граф заметки">
+ <svg id="notesGraph" aria-label="Граф заметки"></svg>
+ <div class="graph-controls"><button id="graphBack" hidden>← Предыдущий граф</button><button id="graphFind" type="button">Найти заметку</button></div>
+ <div id="graphPicker" hidden><label>Поиск по названию<input id="graphSearch" type="search"></label><div id="graphMatches"></div></div>
+ <p id="graphHint" class="graph-hint">Клик по полю — новая заметка. ЛКМ — перемещение. Shift + ЛКМ — связь.</p>
+ <p id="graphStatus" class="graph-status" role="status"></p>
+</section>
+<div id="viewScrollbars" hidden>
+ <div class="view-scroll-track view-scroll-x"><div id="scrollViewX" class="view-scroll-thumb" tabindex="0" role="scrollbar" aria-label="Горизонтальная прокрутка" aria-orientation="horizontal" aria-controls="sheet" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+ <div class="view-scroll-track view-scroll-y"><div id="scrollViewY" class="view-scroll-thumb" tabindex="0" role="scrollbar" aria-label="Вертикальная прокрутка" aria-orientation="vertical" aria-controls="sheet" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+</div>
+<div id="frameOffer" hidden role="group" aria-label="Обводка объекта">
+ <button data-frame="rect">Прямоугольник</button><button data-frame="round">Скруглённая</button><button data-frame="ellipse">Овал</button><button data-frame="diamond">Ромб</button>
+ <button data-frame="">Убрать обводку</button><button data-frame="cancel">Закрыть</button>
+</div>
+<dialog id="connectionDialog" aria-labelledby="connectionTitle"><form id="connectionForm">
+ <h2 id="connectionTitle">Стрелка</h2>
+ <label id="connectionRoute">Маршрут<select name="route"><option value="auto">Авто</option><option value="manual" id="manualRoute" hidden>Ручной изгиб</option><option value="straight">Прямой</option><option value="elbow">Угловой</option><option value="curve">Изогнутый</option></select></label>
+ <label id="connectionHead">Наконечник<select name="head"><option value="end">На конце</option><option value="start">В начале</option><option value="both">С обеих сторон</option><option value="none">Без наконечника</option></select></label>
+ <label id="connectionLabel">Подпись<input name="label" maxlength="100"></label>
+ <label class="connection-dashed"><input type="checkbox" name="dashed"> Пунктир</label>
+ <div class="layout-actions"><button type="button" id="connectionCancel">Отмена</button><button class="primary">Сохранить</button></div>
+</form></dialog>
+<div id="selectionActions" class="selection-actions" hidden><output id="rotationAngle" aria-label="Угол поворота" hidden></output>
+ <button id="editConnection" type="button" title="Свойства стрелки" aria-label="Свойства стрелки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17 17 4m-6 0h6v6"/></svg></button>
+ <button id="editFrame" type="button" title="Обводка" aria-label="Обводка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/></svg></button>
+ <button id="flipX" type="button" title="Отразить по горизонтали" aria-label="Отразить по горизонтали"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-12-4-4 4 4 4m8-8 4 4-4 4"/></svg></button>
+ <button id="flipY" type="button" title="Отразить по вертикали" aria-label="Отразить по вертикали"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-4-12 4-4 4 4m-8 8 4 4 4-4"/></svg></button>
+ <button id="rotate90" type="button" title="Повернуть на 90°" aria-label="Повернуть на 90°"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 1 1 1 6m-1-11v5h5"/></svg></button>
+ <button id="lockSelection" type="button" title="Заблокировать" aria-label="Заблокировать" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11h10v9H7z M9 11V8a3 3 0 0 1 6 0v3"/></svg></button>
+ <button id="cutSelection" type="button" title="Вырезать часть" aria-label="Вырезать часть" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4z M8 15l8-6"/></svg></button>
+ <button id="delete" type="button" title="Удалить выделенное" aria-label="Удалить выделенное"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</div>
+<div class="board-dock" id="boardDock" hidden><div class="zoom" role="group" aria-label="Вид доски">
+  <button id="minus" aria-label="Уменьшить масштаб">−</button>
+  <output id="zoomValue" aria-label="Масштаб">100%</output>
+  <button id="plus" aria-label="Увеличить масштаб">＋</button>
+  <select id="background" aria-label="Разметка"><option value="grid">Клетка</option><option value="dots">Точки</option><option value="white" selected>Без разметки</option></select>
+  <button id="origin" title="Масштаб 100%">Сбросить</button><output id="selectionCount" aria-label="Количество выбранных объектов" hidden></output>
+</div>
+<div class="tools" aria-label="Инструменты доски"><button data-tool="pen" title="Перо · B" aria-label="Перо"><svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/></svg></button><button data-tool="marker" title="Текстовыделитель · H" aria-label="Текстовыделитель"><svg viewBox="0 0 24 24"><path d="m8 12 8-9 5 5-9 8zM8 12l-3 4 3 2 4-2"/><path d="M4 21h16" stroke-width="3" stroke="var(--tool-color, currentColor)"/></svg></button><button data-tool="eraser" title="Ластик · E · кнопка стилуса" aria-label="Ластик"><svg viewBox="0 0 24 24"><path d="m4 14 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-8 8H9zM8 10l8 8M12 20h8"/></svg></button><button data-tool="select" title="Выделение рамкой · V" aria-label="Выделение рамкой"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><path d="m11 10 7 4-3 1-1 3z"/></svg></button><button data-tool="pan" title="Рука · Пробел" aria-label="Перемещение доски"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></button><button data-tool="text" title="Текст · T" aria-label="Текст"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12M12 5v14"/></svg></button><button data-tool="line" title="Ломаная · L · Enter или Esc — закончить" aria-label="Ломаная"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-9 5 6 5-8"/></svg></button><button data-tool="arrow" title="Стрелка" aria-label="Стрелка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6m-7 0h7v7"/></svg></button><button data-tool="rect" title="Прямоугольник · R" aria-label="Прямоугольник"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></button><button data-tool="ellipse" title="Эллипс · O" aria-label="Эллипс"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button><span class="divider"></span><button id="undo" title="Отменить · Ctrl+Z" aria-label="Отменить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l-5 5 5 5M4 10h10a5 5 0 0 1 0 10h-2"/></svg></button><button id="redo" title="Повторить · Ctrl+Y" aria-label="Повторить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h2"/></svg></button></div></div>
+
+<aside id="answerPanel" hidden><div class="dialog-title"><h2>Ответы и решения</h2><button id="closeAnswers">×</button></div><p id="answerProgress"></p><button id="retryAnswers">Обновить ответы</button><div id="answerList"></div></aside>
+<dialog id="toolSettings" aria-labelledby="toolSettingsTitle">
+ <div class="dialog-title">
+  <h2 id="toolSettingsTitle"></h2><button id="closeToolSettings" type="button" aria-label="Закрыть">×</button>
+ </div>
+ <section id="toolColorSettings">
+  <div id="paletteColors" class="palette-colors" aria-label="Цвета инструмента"></div>
+  <label for="paletteHex">Свой цвет</label>
+  <div class="palette-custom">
+   <span id="toolColorSample" aria-hidden="true"></span>
+   <input id="paletteHex" maxlength="7" placeholder="#1755c5" autocomplete="off" spellcheck="false" aria-label="Цвет HEX">
+  </div>
+ </section>
+ <section id="toolWidthSettings">
+  <label for="width">Толщина <output id="widthValue"></output></label>
+  <input id="width" type="range" min="1" max="30" step="1">
+  <svg id="toolStrokePreview" viewBox="0 0 260 46" role="img" aria-label="Предпросмотр толщины">
+   <path d="M22 29 C74 29 77 17 130 17 S182 29 238 29" fill="none" stroke-linecap="round"/>
+  </svg>
+  <label id="sameWidthLabel"><input type="checkbox" id="sameWidth"> Как у пера</label>
+ </section>
+ <label id="arrowOptions" hidden><input id="arrowDashed" type="checkbox"> Пунктир</label>
+</dialog>
+<script src="/stylus.js"></script><script src="geometry.js"></script><script src="board-extra.js"></script><script src="layout.js"></script><script src="board.js"></script><script src="clipboard.js"></script><script src="rich-text.js"></script><script src="connections.js"></script><script src="notes.js"></script><script src="export.js"></script><script src="setup.js"></script><script src="scrollbars.js"></script><script src="tabs.js"></script></body></html>

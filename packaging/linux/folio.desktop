@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Folio
+Comment=Доска и карточки
+Exec=folio %f
+MimeType=application/pdf;
+Icon=folio
+Terminal=false
+Categories=Education;

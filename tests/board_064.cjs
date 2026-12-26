@@ -1,0 +1,144 @@
+const {chromium}=require(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES?process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES+'/playwright':'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const base='http://127.0.0.1:8765';
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
+  page.setDefaultTimeout(7500); page.on('pageerror',e=>{errors.push(e.message);console.error(e)}); page.on('console',m=>{if(m.type()==='error')console.error(m.text())});
+  await page.goto(base);
+  await page.evaluate(async()=>{
+   const state=await fetch('/api',{method:'POST',headers:{'X-Study-Token':window.LOCAL_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({action:'cards-load'})}).then(r=>r.json()).then(r=>r.value);
+   const data={format:'folio-1',notes:[],cards:[],reviews:[],settings:{focus:25,break:5,retention:.9,newLimit:20,reviewLimit:200,bury:true,mix:'after',newOrder:'deck',reviewOrder:'due'},decks:[{id:'p',name:'Родитель',parent:null},{id:'c',name:'Дочерняя',parent:'p'},{id:'g',name:'Вложенная',parent:'c'}]};
+   const result=await fetch('/api',{method:'POST',headers:{'X-Study-Token':window.LOCAL_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({action:'cards-save',payload:{data,rev:state.rev}})});
+   if(!result.ok)throw Error(await result.text());
+  });
+  await page.reload();
+  await page.locator('#goCards').click();
+  const collapse=page.getByRole('button',{name:'Свернуть Родитель'});
+  await collapse.click();
+  assert.equal(await page.locator('[data-deck-id=g]').isVisible(),false);
+  await page.reload();
+  if(await page.locator('#goCards').isVisible())await page.locator('#goCards').click();
+  await page.getByRole('button',{name:'Развернуть Родитель'}).click();
+  assert.equal(await page.locator('[data-deck-id=g]').isVisible(),true);
+  await page.locator('#settings').click();
+  assert.equal(await page.getByRole('switch').isChecked(),false);
+  await page.getByRole('switch').check();
+  await page.locator('#saveSettings').click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  const entry=process.env.XDG_CONFIG_HOME+'/autostart/folio.desktop';
+  assert.match(await fs.readFile(entry,'utf8'),/^Exec=folio$/m);
+  await page.locator('#settings').click();
+  assert.equal(await page.getByRole('switch').isChecked(),true);
+  await page.getByRole('switch').uncheck();
+  await page.locator('#saveSettings').click();
+  await page.locator('#dialog').waitFor({state:'hidden'});
+  await assert.rejects(fs.access(entry),{code:'ENOENT'});
+  await page.locator('#home').click();
+  await page.locator('#goBoard').click();
+  const board=page.frameLocator('#boardFrame');
+  const frame=await (await page.locator('#boardFrame').elementHandle()).contentFrame();
+  await frame.waitForFunction(()=>loaded);
+  async function importFile(path){
+   await board.locator('.tab-add').click();
+   await board.locator('#tabFile').click();
+   await board.locator('#setupFile').setInputFiles(path);
+  }
+  await importFile(process.env.FOLIO_TEST_PDF);
+  await board.locator('#confirmPages').click();
+  await board.locator('#layoutType').selectOption('grid');
+  await board.locator('#layoutPageFlow').selectOption('grid');
+  await board.locator('#layoutCols').fill('3');
+  await board.locator('#layoutRows').fill('12');
+  await board.locator('#applyLayout').click();
+  await frame.waitForFunction(()=>doc?.items.length===12);
+  assert.deepEqual(await frame.evaluate(()=>[doc.layout.cols,doc.layout.rows,Math.round(doc.items[1].x-doc.items[0].x),Math.round(doc.items[3].y-doc.items[0].y)]),[3,12,800,1131]);
+  await frame.evaluate(()=>{
+   doc.view={x:100,y:100,z:.6};draw();
+   sheet.dispatchEvent(new WheelEvent('wheel',{shiftKey:true,deltaY:-4000}));
+  });
+  assert.equal(await frame.evaluate(()=>doc.view.x+boardBounds().x*doc.view.z),await frame.evaluate(()=>sheet.clientWidth/2));
+  await frame.evaluate(()=>{
+   sheet.dispatchEvent(new WheelEvent('wheel',{ctrlKey:true,deltaY:-30,clientX:sheet.clientWidth/2,clientY:300}));
+  });
+  assert.equal(await frame.evaluate(()=>doc.view.z),.66);
+  await frame.evaluate(()=>{doc.view={x:0,y:0,z:1};draw()});
+  await board.locator('[data-tool=text]').click();
+  await board.locator('#sheet').click({position:{x:120,y:110}});
+  await board.locator('#boardText').fill('Первая строка\n\nТретья строка');
+  await board.locator('[name=bold]').check();
+  await board.locator('[name=underline]').check();
+  await board.locator('#boardText').press('Control+Enter');
+  assert.equal(await frame.evaluate(()=>doc.items.at(-1).text),'Первая строка\n\nТретья строка');
+  assert.equal(await frame.evaluate(()=>doc.items.at(-1).bold),true);
+  // A standalone formula from an older board stays editable.
+  await frame.evaluate(async()=>{
+   const latex='x';
+   const {renderFormula}=await import('/board/formula-render.js');
+   const image=await renderFormula(latex,'#151515');
+   doc.items.push({id:crypto.randomUUID(),type:'image',x:420,y:200,...image,latex});
+   draw();
+   changed();
+  });
+  await board.locator('[data-tool=select]').click();
+  await board.locator('#sheet').dblclick({position:{x:424,y:203}});
+  await board.locator('#mathInput').evaluate(field=>field.value='\\vec{v}=\\frac{\\Delta x}{t}');
+  await board.locator('#insertFormula').click();
+  await frame.waitForFunction(()=>doc.items.length===14&&doc.items.at(-1).latex.includes('frac'));
+  assert.match(await frame.evaluate(()=>doc.items.at(-1).src),/^data:image\/png;base64,/);
+  const snapshot=await frame.evaluate(()=>{
+   doc.title='3 урок.png.PDF.pdf';
+   documentList();
+   return structuredClone(doc);
+  });
+  async function exportPDF(){
+   await board.locator('.tab-title').first().click({button:'right'});
+   await board.getByRole('menuitem',{name:'Скачать PDF со слоями · А4'}).click();
+  }
+  const folder=process.env.FOLIO_TEST_DOWNLOADS;
+  const original=folder+'/3 урок.pdf';
+  const copy=folder+'/3 урок-1.pdf';
+  const conflict=board.locator('#pdfConflictDialog');
+  const status=board.locator('#status');
+  await exportPDF();
+  await status.getByText('Сохранено в «Загрузки»: 3 урок.pdf',{exact:true}).waitFor();
+  const pdf=await fs.readFile(original);
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.deepEqual(await fs.readdir(folder),['3 урок.pdf']);
+  await fs.writeFile(original,'original file');
+  await exportPDF();
+  await conflict.waitFor();
+  assert.match(await conflict.textContent(),/3 урок\.pdf/);
+  await conflict.getByRole('button',{name:'Отмена'}).click();
+  await conflict.waitFor({state:'hidden'});
+  assert.deepEqual(await fs.readdir(folder),['3 урок.pdf']);
+  assert.equal(await fs.readFile(original,'utf8'),'original file');
+  await exportPDF();
+  await conflict.getByRole('button',{name:'Сохранить копию'}).click();
+  await status.getByText('Сохранено в «Загрузки»: 3 урок-1.pdf',{exact:true}).waitFor();
+  assert.equal((await fs.readFile(copy)).subarray(0,5).toString(),'%PDF-');
+  assert.equal(await fs.readFile(original,'utf8'),'original file');
+  await exportPDF();
+  await conflict.getByRole('button',{name:'Заменить'}).click();
+  await status.getByText('Сохранено в «Загрузки»: 3 урок.pdf',{exact:true}).waitFor();
+  assert.equal((await fs.readFile(original)).subarray(0,5).toString(),'%PDF-');
+  assert.deepEqual((await fs.readdir(folder)).sort(),['3 урок-1.pdf','3 урок.pdf']);
+  await importFile(original);
+  await board.locator('#confirmPages').click();
+  await board.locator('#applyLayout').click();
+  await frame.waitForFunction(()=>doc?.items.at(-1)?.latex&&book.docs.length===2);
+  assert.equal(await frame.evaluate(()=>doc.items.at(-1).latex),snapshot.items.at(-1).latex);
+  await frame.evaluate(()=>{doc.view={x:0,y:0,z:1};draw()});
+  await board.locator('[data-tool=select]').click();
+  await board.locator('#sheet').dblclick({position:{x:424,y:203}});
+  assert.equal(await board.locator('#mathInput').evaluate(field=>field.value),snapshot.items.at(-1).latex);
+  await board.locator('#mathInput').evaluate(field=>field.value='\\Delta t');
+  await board.locator('#insertFormula').click();
+  await frame.waitForFunction(()=>doc.items.at(-1).latex==='\\Delta t');
+  assert.equal(await frame.evaluate(()=>doc.items.length),14);
+  assert.deepEqual(errors,[]);
+  console.log('PASS: nested decks, settings, PDF 3×12, pan/zoom, formulas, PDF overwrite, copy and cancellation');
+ }finally{await browser.close()}
+})().catch(error=>{console.error(error);process.exit(1)});
