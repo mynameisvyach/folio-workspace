@@ -35,8 +35,8 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-build.txt
       - run: python -m pip install -r requirements-build.txt
-      - run: npm test
       - run: python packaging/build.py --check
+      - run: npm test
       - uses: actions/upload-artifact@v6
         with:
           name: Folio-${{ matrix.target }}
