@@ -1,0 +1,28 @@
+name: Stop superseded Folio release runs
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  cancel-superseded:
+    if: github.event.head_commit.message == 'Release Folio 0.7.27 for Apple Silicon and other platforms'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - name: Stop the two superseded release runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for run in 52083820955 52085047441; do
+            if [[ "$(gh run view "$run" --json status --jq .status)" != completed ]]; then
+              gh run cancel "$run" || [[ "$(gh run view "$run" --json status --jq .status)" == completed ]]
+            fi
+          done
+          if gh release view v0.7.26 --json assets --jq '.assets[].name' | grep -Fxq 'Folio-0.7.26-macOS-amd64.dmg'; then
+            gh release delete-asset v0.7.26 Folio-0.7.26-macOS-amd64.dmg --yes
+          fi

@@ -7,14 +7,14 @@ Folio объединяет бесконечную доску, карточки �
 | Система | Архитектуры | Результат |
 | --- | --- | --- |
 | Debian / Ubuntu | x64, ARM64 | `.deb` |
-| macOS | Intel, Apple Silicon | `.dmg` с `Folio.app` |
+| macOS | Apple Silicon (ARM64) | `.dmg` с `Folio.app` |
 | Windows | x64, ARM64 | автономный `.exe` |
 
 Готовые пакеты для всех платформ доступны в [GitHub Releases](https://github.com/mynameisvyach/folio-workspace/releases/latest).
 
 ## Сборка на своём компьютере
 
-Нужны Python 3.12 и Node.js 24 той же архитектуры, для которой нужен пакет. Собирайте на целевой ОС. Для `.deb` используйте Debian или Ubuntu с `dpkg-deb`. Пакет требует версию glibc не ниже версии на компьютере сборки. На macOS для сборки используются `ditto` и `hdiutil`.
+Нужны Python 3.12 и Node.js 24 той же архитектуры, для которой нужен пакет. Собирайте на целевой ОС. Для macOS используйте Mac с Apple Silicon. Для `.deb` используйте Debian или Ubuntu с `dpkg-deb`. Пакет требует версию glibc не ниже версии на компьютере сборки. На macOS для сборки используются `ditto` и `hdiutil`.
 
 Скачайте или клонируйте этот репозиторий и откройте терминал в его корне.
 

@@ -19,7 +19,6 @@ jobs:
         include:
           - {runner: ubuntu-22.04, target: linux-x64}
           - {runner: ubuntu-22.04-arm, target: linux-arm64}
-          - {runner: macos-15-intel, target: macos-x64}
           - {runner: macos-26, target: macos-arm64}
           - {runner: windows-2025, target: windows-x64}
           - {runner: windows-11-arm, target: windows-arm64}
@@ -62,7 +61,7 @@ jobs:
           pattern: Folio-*
           path: release-assets
           merge-multiple: true
-      - name: Опубликовать шесть проверенных пакетов
+      - name: Опубликовать пять проверенных пакетов
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -74,15 +73,14 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match Folio version $version."
             exit 1
           fi
-          assets=()
+          assets=("release-assets/Folio-${version}-macOS-arm64.dmg")
           for arch in amd64 arm64; do
             assets+=(
               "release-assets/folio-workspace_${version}_${arch}.deb"
-              "release-assets/Folio-${version}-macOS-${arch}.dmg"
               "release-assets/Folio-${version}-Windows-${arch}.exe"
             )
           done
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done
-          gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --title "Folio $version" --generate-notes
+          gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --title "Folio $version" --generate-notes --latest

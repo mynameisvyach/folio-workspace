@@ -138,6 +138,8 @@ def main():
     architecture = ARCHITECTURES.get(platform.machine().lower())
     if not architecture or sys.platform not in ('linux', 'darwin', 'win32'):
         raise SystemExit('Supported native build hosts: Linux, macOS and Windows, x64 or ARM64.')
+    if sys.platform == 'darwin' and architecture != 'arm64':
+        raise SystemExit('Build Folio for macOS on Apple Silicon with an ARM64 Python.')
     DIST.mkdir(exist_ok=True)
     WORK.mkdir(exist_ok=True)
     bundle = build_application()
