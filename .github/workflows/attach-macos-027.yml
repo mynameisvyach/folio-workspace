@@ -1,0 +1,39 @@
+name: Attach Apple Silicon installer to Folio 0.7.27
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  attach:
+    if: github.event.head_commit.message == 'Attach the rebuilt Apple Silicon installer to Folio 0.7.27'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: '52086245564'
+      APPLE_JOB: '161054254230'
+    steps:
+      - name: Attach the verified Apple Silicon disk image
+        run: |
+          set -euo pipefail
+          while true; do
+            status=$(gh api "repos/$GH_REPO/actions/jobs/$APPLE_JOB" --jq .status)
+            if [[ "$status" == completed ]]; then
+              outcome=$(gh api "repos/$GH_REPO/actions/jobs/$APPLE_JOB" --jq .conclusion)
+              [[ "$outcome" == success ]]
+              break
+            fi
+            sleep 15
+          done
+          asset=Folio-0.7.27-macOS-arm64.dmg
+          gh run download "$SOURCE_RUN" --name Folio-macos-arm64 --dir ready
+          test -s "ready/$asset"
+          if ! gh release view v0.7.27 --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
+            gh release upload v0.7.27 "ready/$asset"
+          fi
+          gh release edit v0.7.27 --notes 'Готовые установщики для Linux и Windows на x64 и ARM64 и образ macOS для Apple Silicon. Для главной страницы и доски Folio добавлена разметка, отключающая автоматический перевод в браузерах, которые её поддерживают.'
