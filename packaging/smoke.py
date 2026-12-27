@@ -41,7 +41,11 @@ def check(executable):
                     raise RuntimeError('Folio did not start.')
                 for asset in ('/', '/bundle.js', '/board/', '/board/formula.js', '/NOTICE'):
                     with urlopen(f'{base}{asset}', timeout=5) as response:
-                        assert response.read(), asset
+                        content = response.read()
+                        assert content, asset
+                        if asset in ('/', '/board/'):
+                            assert b'lang="ru" translate="no"' in content, asset
+                            assert b'<meta name="google" content="notranslate">' in content, asset
                 check_workspace(base)
             except Exception:
                 for error_log in (log_path, Path(folder) / 'server.log'):
