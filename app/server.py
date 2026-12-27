@@ -51,7 +51,7 @@ class Workspace:
   self.db=sqlite3.connect(self.directory/'folio.sqlite3',check_same_thread=False)
   self.db.execute('PRAGMA journal_mode=WAL');self.db.execute('CREATE TABLE IF NOT EXISTS data(key TEXT PRIMARY KEY,value TEXT NOT NULL)');self.db.commit()
   Core.recover(self.directory,self.get('cards-commit'))
-  self.clean_pdf_imports();self.core=Core(self.directory);self.exam=ExamBrowser(self.directory);self.answer_jobs=AnswerJobs(self.exam);self.reminders=ReviewReminders(self)
+  self.clean_pdf_imports();self.clean_print_documents();self.core=Core(self.directory);self.exam=ExamBrowser(self.directory);self.answer_jobs=AnswerJobs(self.exam);self.reminders=ReviewReminders(self)
  def clean_pdf_imports(self):
   folder=self.directory/'pdf-imports'
   cutoff=time.time()-3600
@@ -60,6 +60,24 @@ class Workspace:
   active={entry['path'] for entry in self.pdf_imports.values()}
   for path in folder.glob('*.pdf'):
    if path not in active:path.unlink(missing_ok=True)
+
+ def clean_print_documents(self):
+  cutoff=time.time()-3600
+  for path in (self.directory/'print-documents').glob('*.pdf'):
+   try:
+    if path.stat().st_mtime<cutoff:path.unlink()
+   except FileNotFoundError:
+    pass
+
+ def print_document(self,board,parts):
+  raw=export_pdf(board,parts,print_on_open=True)
+  key=secrets.token_hex(24)
+  with self.lock:
+   self.clean_print_documents()
+   folder=self.directory/'print-documents'
+   folder.mkdir(exist_ok=True,mode=0o700)
+   (folder/(key+'.pdf')).write_bytes(raw)
+  return {'url':'/board-print/'+key+'.pdf'}
 
  def get(self,key,default=None):
   with self.db_lock:r=self.db.execute('SELECT value FROM data WHERE key=?',(key,)).fetchone()
@@ -232,10 +250,12 @@ class Workspace:
   if a=='exam-answers-start':return self.answer_jobs.start(p)
   if a=='exam-answers-cancel':return self.answer_jobs.cancel(p)
   if a=='exam-answers-poll':return self.answer_jobs.poll(p)
+  if a=='board-print':return self.print_document(p['board'],p['parts'])
   if a in ('board-export','board-export-composed'):
    board=p if a=='board-export' else p['board']
    parts=None if a=='board-export' else p['parts']
-   return attachment(export_pdf(board,parts),pdf_filename(board.get('title')),'application/pdf')
+   raw=export_pdf(board,parts)
+   return attachment(raw,pdf_filename(board.get('title')),'application/pdf')
   if a=='exam-import':return self.exam.load(p)
   if a=='board-pdf-info':
    from pypdf import PdfReader
@@ -279,6 +299,15 @@ class Handler(SimpleHTTPRequestHandler):
  def do_GET(self):
   if not self.allowed():return self.send(403,{'error':'Недопустимый адрес'})
   path=urlsplit(self.path).path
+  if path.startswith('/board-print/'):
+   key=path.removeprefix('/board-print/')
+   if not re.fullmatch(r'[0-9a-f]{48}\.pdf',key):return self.send(404,{'error':'Документ печати не найден'})
+   pdf=self.server.workspace.directory/'print-documents'/key
+   try:
+    if time.time()-pdf.stat().st_mtime>3600:return self.send(404,{'error':'Предпросмотр печати устарел'})
+    raw=pdf.read_bytes()
+   except FileNotFoundError:return self.send(404,{'error':'Документ печати не найден'})
+   return self.send(200,raw,'application/pdf')
   if path.startswith('/media/'):
    name=unquote(path[7:])
    if not name or Path(name).name!=name:return self.send(404,{'error':'Не найдено'})

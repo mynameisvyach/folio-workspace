@@ -12,7 +12,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from pypdf import PdfWriter
+import psutil
+from pypdf import PdfReader, PdfWriter
 
 
 def check(executable):
@@ -48,13 +49,28 @@ def check(executable):
                         print(error_log.read_text(encoding='utf-8', errors='replace'), file=sys.stderr)
                 raise
             finally:
-                # The Windows one-file bootloader owns the temporary runtime directory.
-                if sys.platform == 'win32' and process.poll() is None:
-                    subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                else:
-                    process.terminate()
-                process.wait(timeout=15)
+                stop_server(process)
+
+
+def stop_server(process):
+    if process.poll() is not None:
+        return
+    if sys.platform == 'win32':
+        # The one-file bootloader cleans its runtime files after the worker exits.
+        children = psutil.Process(process.pid).children(recursive=True)
+        for child in reversed(children):
+            try:
+                child.terminate()
+            except psutil.NoSuchProcess:
+                pass
+        _, remaining = psutil.wait_procs(children, timeout=15)
+        if remaining:
+            raise RuntimeError('Folio did not release its temporary collection.')
+        if children:
+            process.wait(timeout=15)
+            return
+    process.terminate()
+    process.wait(timeout=15)
 
 
 def check_workspace(base):
@@ -85,7 +101,14 @@ def check_workspace(base):
     board = {'title': 'Folio', 'items': [{'id': 'text', 'type': 'text', 'x': 60, 'y': 100,
                                         'text': 'Проверка', 'size': 24, 'color': '#151515'}]}
     exported = api('board-export', board)['download']['data']
-    assert base64.b64decode(exported).startswith(b'%PDF-')
+    ordinary_pdf = PdfReader(io.BytesIO(base64.b64decode(exported)))
+    assert '/OpenAction' not in ordinary_pdf.root_object
+    print_url = api('board-print', {'board': board, 'parts': None})['url']
+    with urlopen(f'{base}{print_url}', timeout=5) as response:
+        assert response.headers.get_content_type() == 'application/pdf'
+        print_pdf = PdfReader(io.BytesIO(response.read()))
+    assert print_pdf.root_object['/OpenAction']['/N'] == '/Print'
+    assert len(ordinary_pdf.pages) == len(print_pdf.pages)
 
     blank = PdfWriter()
     blank.add_blank_page(width=200, height=200)

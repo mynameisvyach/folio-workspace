@@ -20,3 +20,15 @@ __pycache__/
 /tmp/
 
 /app/fonts/
+
+# Local configuration, collections and user data
+.env
+.env.*
+!.env.example
+/data/
+/profiles/
+*.anki2-*
+*.pem
+*.key
+*.p12
+*.pfx

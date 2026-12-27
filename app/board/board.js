@@ -321,10 +321,16 @@ sheet.oncontextmenu=e=>{
  e.preventDefault();
  if(!doc)return;
  const binding=window.FolioStylus?.contextPress(e);
- if(!binding)return;
- toggleStylusTool(binding);
- if(pointerContact?.tipDown){pointerContact.blocked=true;finish()}
- draw();
+ if(binding){
+  toggleStylusTool(binding);
+  if(pointerContact?.tipDown){pointerContact.blocked=true;finish()}
+  draw();
+  return;
+ }
+ if(doc.draft||setupSession||e.pointerType==='pen')return;
+ const shortcut=window.FolioStylus?.resolve({pointerType:e.pointerType||'mouse',buttons:2});
+ if(shortcut?.hover&&shortcut.action!=='none')return;
+ showTabMenu(doc,e.clientX,e.clientY);
 };
 function startPointer(e, mode, held, origin=point(e), capture=true) {
  $('#documentList').hidden=true;

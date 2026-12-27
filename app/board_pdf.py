@@ -247,7 +247,7 @@ def line_crosses_tile(o,left,top,right,bottom):
   if first>last:return False
  return True
 
-def export_pdf(doc,parts=None):
+def export_pdf(doc,parts=None,*,print_on_open=False):
  raw=validate(doc)
  page_count=(doc.get('pdf') or {}).get('pages',0)
  images=[item for item in doc['items'] if item['type']=='image' and item.get('locked') and not item.get('latex')]
@@ -330,6 +330,11 @@ def export_pdf(doc,parts=None):
  attach_layers(writer,used_layers)
  writer.add_metadata({'/Title':doc.get('title','Folio'),'/Creator':'Folio','/FolioBoard':'2'})
  writer.add_attachment(BOARD_ATTACHMENT,raw)
+ if print_on_open:
+  writer.root_object[NameObject('/OpenAction')]=DictionaryObject({
+   NameObject('/S'):NameObject('/Named'),
+   NameObject('/N'):NameObject('/Print'),
+  })
  out=io.BytesIO()
  writer.write(out)
  return out.getvalue()

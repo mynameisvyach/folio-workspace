@@ -45,8 +45,11 @@ function exportConnection(item,objects) {
  return output;
 }
 async function exportBoardPDF(board,mode=null) {
- const submit=parts=>mode?api('board-save-pdf',{board,parts,mode})
-  :parts?api('board-export-composed',{board,parts}):api('board-export',board);
+ const submit=parts=>{
+  if(mode==='print')return api('board-print',{board,parts});
+  if(mode)return api('board-save-pdf',{board,parts,mode});
+  return parts?api('board-export-composed',{board,parts}):api('board-export',board);
+ };
  const hasNewObjects=board.kind==='notes'||board.items.some(item=>item.markdown||item.frame||item.connection);
  if(!hasNewObjects) return submit(null);
  const noteItems=board.kind==='notes'?board.notes.map(note=>({type:'text',x:38,y:56,size:18,

@@ -44,7 +44,7 @@ function documentList(){
 }
 function showTabMenu(d,x,y){
  menuDocId=d.id;const menu=$('#tabMenu');menu.hidden=false;
- $('#export').disabled=exportingBoard||!!d.draft;$('#lockBoard').disabled=!!d.draft;$('#lockBoard').textContent=d.readOnly?'Снять блокировку':'Заблокировать доску';$('#changeLayout').disabled=!!d.readOnly||!!d.draft||d.kind==='notes';$('#removeBoard').disabled=!!d.readOnly;
+ $('#export').disabled=$('#printBoard').disabled=exportingBoard||!!d.draft;$('#lockBoard').disabled=!!d.draft;$('#lockBoard').textContent=d.readOnly?'Снять блокировку':'Заблокировать доску';$('#changeLayout').disabled=!!d.readOnly||!!d.draft||d.kind==='notes';$('#removeBoard').disabled=!!d.readOnly;
  $('#pageGuides').checked=!!layoutOf(d).showPages;$('#pageGuides').disabled=!!d.readOnly;
  $('#pageGuideLabel').hidden=!!d.draft||d.kind==='notes'||layoutOf(d).type!=='infinite';
  menu.style.left=Math.max(8,Math.min(x,window.innerWidth-270))+'px';menu.style.top=Math.max(8,Math.min(y,window.innerHeight-menu.offsetHeight-8))+'px';$('#export').focus();
@@ -117,9 +117,8 @@ $('#export').onclick=async()=>{
  const target=menuDoc();
  if(!target||target.draft||exportingBoard)return;
  if(target===doc)finish();
- const button=$('#export');
  exportingBoard=true;
- button.disabled=true;
+ $('#export').disabled=$('#printBoard').disabled=true;
  closeTabMenu();
  try{
   const snapshot=structuredClone(target);
@@ -136,9 +135,37 @@ $('#export').onclick=async()=>{
  }catch(error){void FolioDialog.notice(error.message,'Не удалось сохранить PDF')}
  finally{
   exportingBoard=false;
-  button.disabled=!!menuDoc()?.draft;
+  $('#export').disabled=$('#printBoard').disabled=!!menuDoc()?.draft;
  }
 };
+$('#printBoard').onclick=async()=>{
+ const target=menuDoc();
+ if(!target||target.draft||exportingBoard)return;
+ closeTabMenu();
+ const preview=window.open('about:blank','_blank');
+ if(!preview){
+  void FolioDialog.notice('Разреши открытие новых вкладок для Folio и запусти печать ещё раз.','Не удалось открыть печать');
+  return;
+ }
+ preview.opener=null;
+ preview.document.title='Folio · Печать';
+ preview.document.body.textContent='Подготовка доски к печати…';
+ exportingBoard=true;
+ try{
+  if(target===doc)finish();
+  const result=await exportBoardPDF(structuredClone(target),'print');
+  if(preview.closed)return;
+  if(!result?.url)throw Error('Документ для печати не создан');
+  preview.location.replace(new URL(result.url,location.origin));
+ }catch(error){
+  if(!preview.closed)preview.close();
+  void FolioDialog.notice(error.message,'Не удалось подготовить печать');
+ }finally{
+  exportingBoard=false;
+  $('#export').disabled=$('#printBoard').disabled=!!menuDoc()?.draft;
+ }
+};
+
 function createDraftTab(){if(!loaded)return;finish();const d=fresh('Новая вкладка');d.draft=true;book.docs.push(d);switchDoc(d.id);changed();return d;}
 function commitBoard(board,draftId){
  const index=book.docs.findIndex(tab=>tab.id===draftId&&tab.draft);

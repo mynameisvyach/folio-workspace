@@ -193,7 +193,7 @@ function pen(type,buttons,button=-1,pressure=buttons&1?.4:0,x=50,y=50) {
   };
   $('#new').click();$('#tabExam').click();
   assert.equal($('#loginForm').hidden,true);
-  $('#variant').value='https://math-ege.sdamgia.ru/test?id=93970571';
+  $('#variant').value='https://math-ege.sdamgia.ru/test?id=999999999991';
   await run("$('#loadExam').onclick()");
   assert.equal($('#loginForm').hidden,false);
   assert.equal($('#loadExam').hidden,true);
